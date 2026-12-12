@@ -32,16 +32,10 @@ class DbBackupJobTest < ActiveSupport::TestCase
     assert_equal File.join(Dir.home, "backups"), DbBackupJob.new.send(:backup_directory)
   end
 
-  def test_perform_uploads_verifies_and_prunes_backups
-    outdated = "#{db_name}_#{61.days.ago.to_i}.sql"
-    recent = "#{db_name}_#{1.day.ago.to_i}.sql"
+  def test_perform_uploads_backups_with_write_only_commands
     job, commands = build_job do |_, command|
       if command.first == "/usr/bin/pg_dump"
         File.binwrite(command.fetch(command.index("--file") + 1), "database dump")
-      end
-      next [ { ContentLength: 13 }.to_json, "", success ] if command.include?("head-object")
-      if command.each_cons(2).any? { |items| items == [ "s3", "ls" ] }
-        next [ "2026-01-01 1 #{outdated}\n2026-01-02 1 #{recent}", "", success ]
       end
 
       [ "", "", success ]
@@ -50,16 +44,16 @@ class DbBackupJobTest < ActiveSupport::TestCase
     job.perform
 
     dump = commands.find { |_, command| command.first == "/usr/bin/pg_dump" }.last
-    upload = commands.find { |_, command| command.each_cons(2).any? { |items| items == [ "s3", "cp" ] } }.last
+    storage_commands = commands.select { |_, command| command.first == "aws" }
+    assert_equal 1, storage_commands.length
+    upload = storage_commands.first.last
     key = File.basename(upload.fetch(-2))
     assert_equal [ "--clean", "--file" ], dump.slice(1, 2)
+    assert_equal [ "s3", "cp" ], upload.slice(3, 2)
     assert_equal [ "#{@backup_directory}/#{key}", "s3://test-bucket/#{key}" ], upload.last(2)
-    assert commands.any? { |_, command| command.last(4) == [ "--bucket", "test-bucket", "--key", key ] }
-    assert commands.any? { |_, command| command.last == "s3://test-bucket/#{outdated}" }
-    refute commands.any? { |_, command| command.last == "s3://test-bucket/#{recent}" }
     assert_empty Dir.children(@backup_directory)
 
-    storage_environment = commands.find { |_, command| command.first == "aws" }.first
+    storage_environment = storage_commands.first.first
     assert_equal "test_access_key", storage_environment.fetch("AWS_ACCESS_KEY_ID")
     assert_equal "test_secret_key", storage_environment.fetch("AWS_SECRET_ACCESS_KEY")
     assert_equal "standard", storage_environment.fetch("AWS_RETRY_MODE")
@@ -83,8 +77,7 @@ class DbBackupJobTest < ActiveSupport::TestCase
     assert_includes error.message, "connection closed during part 41"
     assert_equal 1, completed_dumps.length
     assert_equal "recoverable dump", File.binread(completed_dumps.first)
-    refute commands.any? { |_, command| command.include?("head-object") }
-    refute commands.any? { |_, command| command.each_cons(2).any? { |items| items == [ "s3", "rm" ] } }
+    assert_equal 1, commands.count { |_, command| command.first == "aws" }
   end
 
   def test_retry_reuses_retained_dump
@@ -99,7 +92,6 @@ class DbBackupJobTest < ActiveSupport::TestCase
         upload_attempts += 1
         next [ "", "connection closed", failure ] if upload_attempts == 1
       end
-      next [ { ContentLength: 16 }.to_json, "", success ] if command.include?("head-object")
 
       [ "", "", success ]
     end
@@ -110,23 +102,6 @@ class DbBackupJobTest < ActiveSupport::TestCase
     assert_equal 1, dump_attempts
     assert_equal 2, upload_attempts
     assert_empty completed_dumps
-  end
-
-  def test_remote_size_mismatch_retains_dump
-    job, commands = build_job do |_, command|
-      if command.first == "/usr/bin/pg_dump"
-        File.binwrite(command.fetch(command.index("--file") + 1), "database dump")
-      end
-      next [ { ContentLength: 1 }.to_json, "", success ] if command.include?("head-object")
-
-      [ "", "", success ]
-    end
-
-    error = assert_raises(DbBackupJob::BackupError) { job.perform }
-
-    assert_includes error.message, "expected 13"
-    assert_equal 1, completed_dumps.length
-    refute commands.any? { |_, command| command.each_cons(2).any? { |items| items == [ "s3", "rm" ] } }
   end
 
   def test_dump_failure_does_not_upload

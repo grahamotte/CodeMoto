@@ -35,12 +35,12 @@ class DbRestorePatch < BasePatch
           "aws --endpoint-url #{Constants.backup_endpoint}",
           cmd,
         ].join(" "),
-        stdin: "#{Constants.backup_access_key_id}\n#{Constants.backup_secret_access_key}\n",
+        stdin: "#{Constants.backup_read_access_key_id}\n#{Constants.backup_read_secret_access_key}\n",
       )
     end
 
     def backup_keys
-      result = aws_cmd("s3 ls s3://#{Constants.backup_bucket}/")
+      result = aws_cmd("s3 ls s3://#{Constants.backup_bucket}/#{Constants.db_name}_")
 
       result
         .split("\n")

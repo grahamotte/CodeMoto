@@ -1,5 +1,4 @@
 require "fileutils"
-require "json"
 require "open3"
 
 class DbBackupJob < ApplicationJob
@@ -12,8 +11,7 @@ class DbBackupJob < ApplicationJob
   def perform
     prepare_backup_directory
     create_dump_if_needed
-    completed_dump_paths.each { |path| upload_and_verify(path) }
-    prune_remote_backups
+    completed_dump_paths.each { |path| upload(path) }
   end
 
   private
@@ -48,7 +46,7 @@ class DbBackupJob < ApplicationJob
     raise BackupError, "Could not create local backup: #{error.message}"
   end
 
-  def upload_and_verify(path)
+  def upload(path)
     key = File.basename(path)
     local_size = validate_local_dump(path)
 
@@ -63,57 +61,8 @@ class DbBackupJob < ApplicationJob
       "s3://#{bucket}/#{key}",
     ])
 
-    head_output = run_storage_command([
-      "aws",
-      "--endpoint-url",
-      endpoint,
-      "s3api",
-      "head-object",
-      "--bucket",
-      bucket,
-      "--key",
-      key,
-    ])
-    remote_size = JSON.parse(head_output).fetch("ContentLength").to_i
-    unless remote_size == local_size
-      raise BackupError, "Backup #{key} has #{remote_size} remote bytes; expected #{local_size}"
-    end
-
     File.delete(path)
-    Rails.logger.info("Verified backup #{key} (#{remote_size} bytes)")
-  rescue JSON::ParserError, KeyError => error
-    raise BackupError, "Could not verify backup #{key}: #{error.message}"
-  end
-
-  def prune_remote_backups
-    keep_backups_for = 60.days
-    all_backups = run_storage_command([
-      "aws",
-      "--endpoint-url",
-      endpoint,
-      "s3",
-      "ls",
-      "s3://#{bucket}/#{db_name}_",
-    ])
-      .split("\n")
-      .map { |line| line.split.last }
-      .select { |key| key.start_with?("#{db_name}_") && key.end_with?(".sql") }
-    outdated_backups = all_backups.select do |key|
-      key.rpartition("_").last.delete_suffix(".sql").to_i < keep_backups_for.ago.to_i
-    end
-
-    outdated_backups.each do |key|
-      run_storage_command([
-        "aws",
-        "--endpoint-url",
-        endpoint,
-        "s3",
-        "rm",
-        "s3://#{bucket}/#{key}",
-      ])
-    end
-  rescue BackupError => error
-    Rails.logger.error("Backup retention cleanup failed: #{error.message}")
+    Rails.logger.info("Uploaded backup #{key} (#{local_size} bytes)")
   end
 
   def validate_local_dump(path)

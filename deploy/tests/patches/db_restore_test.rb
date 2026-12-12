@@ -46,7 +46,7 @@ class DbRestorePatchTest < Minitest::Test
       command != "which aws" && !command.include?("s3 ls") && !command.start_with?("systemctl show")
     end.returns("")
     Cmd.expects(:ssh).with("which aws").returns("/usr/bin/aws")
-    Cmd.expects(:ssh).with(includes("s3 ls"), stdin: "access\nsecret\n").returns("2026-01-01 1 other_1.sql\n2026-01-02 1 app_production_2.sql\n2026-01-03 1 app_production_1.sql")
+    Cmd.expects(:ssh).with(includes("s3 ls s3://backups/app_production_"), stdin: "read-access\nread-secret\n").returns("2026-01-01 1 other_1.sql\n2026-01-02 1 app_production_2.sql\n2026-01-03 1 app_production_1.sql")
     Cmd.expects(:ssh).with(regexp_matches(/\Asystemctl show/)).at_least_once
       .returns("LoadState=loaded\nActiveState=active\nFreezerState=running\n")
     commands

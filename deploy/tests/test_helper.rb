@@ -31,6 +31,8 @@ Net::SSH.define_singleton_method(:start) { |*, **| raise UnsafeTestOperation, "N
   "BACKUP_ACCESS_KEY_ID" => "access",
   "BACKUP_BUCKET" => "backups",
   "BACKUP_ENDPOINT" => "https://storage.example.com",
+  "BACKUP_READ_ACCESS_KEY_ID" => "read-access",
+  "BACKUP_READ_SECRET_ACCESS_KEY" => "read-secret",
   "BACKUP_SECRET_ACCESS_KEY" => "secret",
   "CLOUDFLARE_TOKEN" => "cloudflare-token",
   "DEPLOY_PASSWORD" => "password",
@@ -78,7 +80,7 @@ module DeployTestIsolation
         domain: "example.com",
         githubRepo: "git@github.com:example/app.git",
         database: "app",
-        operatorOnlyEnvKeys: %w[APPLE_* CLOUDFLARE_TOKEN DEPLOY_PASSWORD DEPLOY_SSH_KEY_* DIGITAL_OCEAN_TOKEN],
+        operatorOnlyEnvKeys: %w[APPLE_* BACKUP_READ_* CLOUDFLARE_TOKEN DEPLOY_PASSWORD DEPLOY_SSH_KEY_* DIGITAL_OCEAN_TOKEN],
         instance: { region: "test-region", size: "test-size" },
         subdomains: [
           { name: "website", subdomains: [ "", "www" ], source: "website" },

@@ -45,6 +45,8 @@ class Constants
     def backup_secret_access_key = ENV.fetch("BACKUP_SECRET_ACCESS_KEY")
     def backup_endpoint = ENV.fetch("BACKUP_ENDPOINT")
     def backup_bucket = ENV.fetch("BACKUP_BUCKET")
+    def backup_read_access_key_id = ENV.fetch("BACKUP_READ_ACCESS_KEY_ID")
+    def backup_read_secret_access_key = ENV.fetch("BACKUP_READ_SECRET_ACCESS_KEY")
     def github_repo = config.fetch(:githubRepo, "")
     def ssh_key = ENV.fetch("DEPLOY_SSH_KEY_BASE64").unpack1("m0")
     def ssh_key_pub = ENV.fetch("DEPLOY_SSH_KEY_PUB")

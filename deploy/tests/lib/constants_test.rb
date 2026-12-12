@@ -25,6 +25,8 @@ class ConstantsTest < Minitest::Test
         "# Production",
         "APPLE_KEY_ID='key'",
         "BACKUP_BUCKET='backups'",
+        "BACKUP_READ_ACCESS_KEY_ID='read-access'",
+        "BACKUP_READ_SECRET_ACCESS_KEY='read-secret'",
         "CLOUDFLARE_TOKEN='cloudflare'",
         "DEPLOY_PASSWORD='password'",
         "DEPLOY_SSH_KEY_BASE64='private'",

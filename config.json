@@ -4,6 +4,7 @@
   "database": "codemoto",
   "operatorOnlyEnvKeys": [
     "APPLE_*",
+    "BACKUP_READ_*",
     "CLOUDFLARE_TOKEN",
     "DEPLOY_PASSWORD",
     "DEPLOY_SSH_KEY_*",
