@@ -5,8 +5,10 @@
 !/tmp/pids/
 !/tmp/pids/.keep
 .byebug_history
+.DS_Store
 .yarn-integrity
 .bundle/
+/.build
 /app/assets/builds/*
 /backend/config/master.key
 /backend/config/credentials.yml.enc
@@ -45,3 +47,8 @@ website/dist
 website/.astro
 website/.wrangler
 website/wrangler.json
+.mise.local.toml
+.swiftpm/
+DerivedData/
+*.xcscmblueprint
+*.xcuserstate
